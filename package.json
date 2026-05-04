@@ -1,0 +1,16 @@
+{
+  "name": "codex-memory-ui",
+  "version": "1.0.0",
+  "description": "Local UI for browsing and editing Codex memory files",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "codex",
+    "memory",
+    "ui"
+  ],
+  "license": "MIT"
+}

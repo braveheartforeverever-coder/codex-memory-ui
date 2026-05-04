@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Codex Memory UI</title>
+<style>
+  :root {
+    --bg: #101214;
+    --panel: #171a1f;
+    --panel-2: #1d2228;
+    --line: #303640;
+    --text: #eceff3;
+    --muted: #98a2ad;
+    --faint: #687380;
+    --blue: #5aa9ff;
+    --green: #56c271;
+    --amber: #e0a83a;
+    --red: #ff6b5f;
+    --violet: #b38cff;
+    --cyan: #4cc9c0;
+    --radius: 8px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    color: var(--text);
+    background: var(--bg);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+  button, input, textarea { font: inherit; }
+  button { cursor: pointer; }
+
+  .app {
+    display: grid;
+    grid-template-columns: minmax(260px, 330px) minmax(420px, 1fr) minmax(240px, 300px);
+    grid-template-rows: 48px 1fr;
+    height: 100vh;
+  }
+
+  .topbar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .brand {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--blue);
+    white-space: nowrap;
+  }
+  .summary {
+    display: flex;
+    gap: 14px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .summary span { white-space: nowrap; }
+  .path {
+    color: var(--faint);
+    font-family: var(--mono);
+    font-size: 11px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tabs {
+    display: flex;
+    gap: 5px;
+    margin-left: auto;
+  }
+  .tab {
+    min-height: 28px;
+    padding: 4px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .tab.active {
+    border-color: var(--blue);
+    background: rgba(90, 169, 255, 0.16);
+    color: var(--text);
+  }
+
+  .sidebar, .analysis {
+    background: var(--panel);
+    overflow: auto;
+  }
+  .sidebar { border-right: 1px solid var(--line); }
+  .analysis {
+    border-left: 1px solid var(--line);
+    padding: 12px;
+  }
+  .search {
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .search input {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    outline: none;
+  }
+  .search input:focus { border-color: var(--blue); }
+
+  .group-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px 5px;
+    color: var(--faint);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .folder-title {
+    padding: 7px 12px 4px 20px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .file-item {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+    align-items: center;
+    padding: 7px 12px 7px 24px;
+    border: 0;
+    border-left: 2px solid transparent;
+    color: var(--muted);
+    background: transparent;
+    text-align: left;
+  }
+  .file-item:hover {
+    background: var(--panel-2);
+    color: var(--text);
+  }
+  .file-item.active {
+    border-left-color: var(--blue);
+    background: rgba(90, 169, 255, 0.13);
+    color: var(--blue);
+  }
+  .badge {
+    min-width: 48px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .type-global { color: var(--blue); background: rgba(90, 169, 255, 0.15); }
+  .type-project { color: var(--green); background: rgba(86, 194, 113, 0.15); }
+  .type-skill { color: var(--violet); background: rgba(179, 140, 255, 0.15); }
+  .type-plugin { color: var(--cyan); background: rgba(76, 201, 192, 0.15); }
+  .type-reference { color: var(--amber); background: rgba(224, 168, 58, 0.15); }
+  .type-note { color: var(--muted); background: rgba(152, 162, 173, 0.14); }
+  .file-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .tokens {
+    color: var(--faint);
+    font-family: var(--mono);
+    font-size: 10px;
+  }
+
+  .main {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  .editor-head {
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: #13161a;
+  }
+  .title-wrap { min-width: 0; }
+  .file-title {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .file-meta {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+    color: var(--faint);
+    font-size: 11px;
+    font-family: var(--mono);
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .btn {
+    min-height: 30px;
+    padding: 5px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .btn.primary {
+    border-color: #2474d2;
+    background: #2474d2;
+  }
+  .btn.saved {
+    border-color: #2c8d48;
+    background: #2c8d48;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+  }
+  textarea {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    padding: 18px;
+    border: 0;
+    outline: none;
+    resize: none;
+    color: var(--text);
+    background: var(--bg);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .empty {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--faint);
+    text-align: center;
+  }
+  .empty strong { color: var(--muted); }
+
+  .card {
+    margin-bottom: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel-2);
+  }
+  .card h3 {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .metric {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin: 7px 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .metric strong {
+    color: var(--text);
+    font-family: var(--mono);
+  }
+  .bar {
+    height: 10px;
+    margin: 5px 0 9px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--bg);
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background: var(--blue);
+  }
+  .dupe {
+    padding: 8px;
+    margin-bottom: 7px;
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .dupe b {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--amber);
+    text-transform: uppercase;
+  }
+  .toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    padding: 9px 13px;
+    border-radius: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-size: 12px;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: 0.16s ease;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  @media (max-width: 900px) {
+    .app {
+      grid-template-columns: 270px 1fr;
+    }
+    .analysis { display: none; }
+    .tabs { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">Codex Memory UI</div>
+    <div class="summary" id="summary"></div>
+    <div class="path" id="projectPath"></div>
+    <div class="tabs" id="typeTabs"></div>
+  </header>
+
+  <aside class="sidebar">
+    <div class="search">
+      <input id="searchInput" type="search" placeholder="搜索记忆、技能、项目指令">
+    </div>
+    <div id="tree"></div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="empty">
+      <strong>选择左侧文件开始查看</strong>
+      <span>这里展示的是给人管理 Codex 记忆用的本地界面。</span>
+    </div>
+  </main>
+
+  <aside class="analysis" id="analysis"></aside>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const state = {
+  data: null,
+  activeId: null,
+  activeFile: null,
+  filter: 'all',
+  query: '',
+  dirty: false,
+  fingerprint: null,
+  poll: null
+};
+
+const typeLabels = {
+  all: '全部',
+  global: '全局',
+  project: '项目',
+  skill: '技能',
+  plugin: '插件',
+  reference: '参考',
+  note: '笔记'
+};
+
+async function load() {
+  const res = await fetch('/api/files');
+  if (!res.ok) throw new Error('无法读取记忆文件');
+  state.data = await res.json();
+  state.fingerprint = state.data.meta.fingerprint;
+  render();
+}
+
+function render() {
+  renderSummary();
+  renderTabs();
+  renderTree();
+  renderAnalysis();
+  if (state.activeId) {
+    const file = state.data.files.find((item) => item.id === state.activeId);
+    if (file && !state.dirty) renderEditor(file);
+  }
+}
+
+function renderSummary() {
+  const totalTokens = state.data.tokenBudget.total.toLocaleString();
+  document.getElementById('summary').innerHTML = `
+    <span>${state.data.summary.totalFiles} 文件</span>
+    <span>${formatBytes(state.data.summary.totalSize)}</span>
+    <span>${totalTokens} tokens</span>
+  `;
+  document.getElementById('projectPath').textContent = state.data.meta.projectDir;
+}
+
+function renderTabs() {
+  const types = ['all', ...Object.keys(state.data.summary.types)];
+  document.getElementById('typeTabs').innerHTML = types.map((type) => {
+    const count = type === 'all'
+      ? state.data.summary.totalFiles
+      : state.data.summary.types[type];
+    return `<button class="tab ${state.filter === type ? 'active' : ''}" onclick="setFilter('${type}')">${typeLabels[type] || type} ${count}</button>`;
+  }).join('');
+}
+
+function setFilter(type) {
+  state.filter = type;
+  renderTabs();
+  renderTree();
+}
+
+function renderTree() {
+  const tree = document.getElementById('tree');
+  const groups = state.data.tree.map(renderGroup).join('');
+  const visibleCount = filteredFiles().length;
+  tree.innerHTML = groups || `<div class="empty" style="height:40vh"><strong>没有匹配文件</strong><span>${visibleCount} results</span></div>`;
+}
+
+function renderGroup(group) {
+  const body = group.children.map(renderNode).join('');
+  if (!body) return '';
+  return `<section><div class="group-title">${escapeHtml(group.label)}</div>${body}</section>`;
+}
+
+function renderNode(node) {
+  if (node.children) {
+    const body = node.children.map(renderNode).join('');
+    if (!body) return '';
+    return `<div class="folder-title">${escapeHtml(node.label)}</div>${body}`;
+  }
+  const file = state.data.files.find((item) => item.id === node.id);
+  if (!file || !shouldShow(file)) return '';
+  return `
+    <button class="file-item ${state.activeId === file.id ? 'active' : ''}" onclick="selectFile('${file.id}')">
+      <span class="badge type-${file.type}">${typeLabels[file.type] || file.type}</span>
+      <span class="file-label" title="${escapeAttr(file.relativePath)}">${escapeHtml(file.name)}</span>
+      <span class="tokens">${file.tokens}</span>
+    </button>
+  `;
+}
+
+function filteredFiles() {
+  return state.data.files.filter(shouldShow);
+}
+
+function shouldShow(file) {
+  if (state.filter !== 'all' && file.type !== state.filter) return false;
+  if (!state.query) return true;
+  const haystack = `${file.name} ${file.relativePath} ${file.title} ${file.description} ${file.type}`.toLowerCase();
+  return haystack.includes(state.query.toLowerCase());
+}
+
+async function selectFile(id) {
+  if (state.dirty && !confirm('当前文件尚未保存，确定切换吗？')) return;
+  const res = await fetch(`/api/file/${encodeURIComponent(id)}`);
+  if (!res.ok) return toast('读取失败');
+  state.activeFile = await res.json();
+  state.activeId = id;
+  state.dirty = false;
+  renderTree();
+  renderEditor(state.activeFile);
+}
+
+function renderEditor(file) {
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="editor-head">
+      <div class="title-wrap">
+        <div class="file-title">${escapeHtml(file.name)}</div>
+        <div class="file-meta">
+          <span>${escapeHtml(file.sourceLabel)}</span>
+          <span>${escapeHtml(file.relativePath)}</span>
+          <span>${formatBytes(file.size)}</span>
+          <span>${file.tokens.toLocaleString()} tokens</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" onclick="reloadActive()">重载</button>
+        <button class="btn primary" id="saveButton" onclick="saveActive()">保存</button>
+      </div>
+    </div>
+    <textarea id="editor" spellcheck="false"></textarea>
+  `;
+  const editor = document.getElementById('editor');
+  editor.value = file.raw;
+  editor.addEventListener('input', () => {
+    state.dirty = true;
+    document.getElementById('saveButton').classList.remove('saved');
+    document.getElementById('saveButton').textContent = '保存';
+  });
+  editor.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      saveActive();
+    }
+  });
+}
+
+async function reloadActive() {
+  if (!state.activeId) return;
+  state.dirty = false;
+  await selectFile(state.activeId);
+}
+
+async function saveActive() {
+  const editor = document.getElementById('editor');
+  if (!state.activeId || !editor) return;
+  const button = document.getElementById('saveButton');
+  button.disabled = true;
+  button.textContent = '保存中';
+  const res = await fetch('/api/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: state.activeId, content: editor.value })
+  });
+  button.disabled = false;
+  if (!res.ok) {
+    button.textContent = '保存';
+    toast('保存失败');
+    return;
+  }
+  state.dirty = false;
+  button.classList.add('saved');
+  button.textContent = '已保存';
+  toast('已保存，并创建 .bak 备份');
+  await load();
+}
+
+function renderAnalysis() {
+  const budget = state.data.tokenBudget;
+  const typeMax = Math.max(...Object.values(budget.byType), 1);
+  const sourceMax = Math.max(...Object.values(budget.bySource), 1);
+  document.getElementById('analysis').innerHTML = `
+    <div class="card">
+      <h3>Token 预算</h3>
+      <div class="metric"><span>总量</span><strong>${budget.total.toLocaleString()}</strong></div>
+      ${Object.entries(budget.byType).map(([type, value]) => bar(typeLabels[type] || type, value, typeMax)).join('')}
+    </div>
+    <div class="card">
+      <h3>来源</h3>
+      ${Object.entries(budget.bySource).map(([source, value]) => bar(source === 'project' ? '当前项目' : 'Codex 全局', value, sourceMax)).join('')}
+    </div>
+    <div class="card">
+      <h3>最大文件</h3>
+      ${budget.heaviest.map((file) => `<div class="metric"><span>${escapeHtml(file.name)}</span><strong>${file.tokens}</strong></div>`).join('')}
+    </div>
+    <div class="card">
+      <h3>相似标题</h3>
+      ${state.data.duplicates.length ? state.data.duplicates.map(renderDupe).join('') : '<div class="metric"><span>未发现明显重复</span><strong>OK</strong></div>'}
+    </div>
+  `;
+}
+
+function bar(label, value, max) {
+  const width = Math.max(4, Math.round((value / max) * 100));
+  return `<div class="metric"><span>${escapeHtml(label)}</span><strong>${value.toLocaleString()}</strong></div><div class="bar"><span style="width:${width}%"></span></div>`;
+}
+
+function renderDupe(dupe) {
+  return `<div class="dupe"><b>${escapeHtml(dupe.type)}</b>${dupe.files.map(escapeHtml).join('<br>')}<br>${Math.round(dupe.similarity * 100)}%</div>`;
+}
+
+function toast(message) {
+  const el = document.getElementById('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+}
+
+function escapeAttr(value) {
+  return escapeHtml(value).replace(/`/g, '&#96;');
+}
+
+document.getElementById('searchInput').addEventListener('input', (event) => {
+  state.query = event.target.value;
+  renderTree();
+});
+
+load().then(() => {
+  state.poll = setInterval(async () => {
+    if (state.dirty) return;
+    try {
+      const res = await fetch('/api/changes');
+      const { fingerprint } = await res.json();
+      if (fingerprint && fingerprint !== state.fingerprint) {
+        await load();
+        toast('检测到外部变更，已刷新');
+      }
+    } catch {}
+  }, 3000);
+}).catch((error) => {
+  document.getElementById('main').innerHTML = `<div class="empty"><strong>加载失败</strong><span>${escapeHtml(error.message)}</span></div>`;
+});
+</script>
+</body>
+</html>
